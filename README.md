@@ -8,13 +8,15 @@
 
 **项目性质：** 个人独立项目（2026）。
 
+**技术报告：** 方法、186 维特征拆分、验证口径、QUBO 量化分析与边界见 [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md)。
+
 ![技术路线图](figures/fig1_roadmap.png)
 
 ## 项目速览
 
 | 环节 | 做了什么 |
 |---|---|
-| 第一问 | 构造 186 维仅组成特征，训练两分支 LightGBM 代理模型预测违反度 `V̂` |
+| 第一问 | 构造 186 维组成及训练统计特征（预测时只给 `(A,B,X)`），训练两分支 LightGBM 代理模型预测违反度 `V̂` |
 | 第二问 | 固定 X 为 NO₂ 后，把 52×52 的候选选择写成 104 变量 QUBO，分析动态范围和 8-bit 量化损失 |
 | 第三问 | 将三选一问题严格分解为 3 个第二问子问题，并分析三个 X 的代理最小值 |
 | 验证 | 带标签验证集与训练集内按元素对分组交叉验证；另做特征、模型与 MC 设置的消融 |
@@ -42,7 +44,7 @@
 
 ### 第一问：纯组成代理模型
 
-- 特征：**134 维静态描述符**（周期表属性、电子结构先验、氧化态自由度、容差因子等）+ **52 维元素级目标编码**，共 186 维。目标编码按元素对分为 4 折折外估计，避免把训练行自身的标签带进特征。
+- 特征：**134 维基础特征**（周期表属性、电子结构先验、氧化态自由度、容差因子等）+ **52 维元素级目标编码**，共 186 维。目标编码按元素对分为 4 折折外估计，避免把训练行自身的标签带进特征。**口径说明：** 134 维中有 6 维由目标编码派生，不能全部视为 label-free；严格拆分为 128 + 58，详见[技术报告](docs/TECHNICAL_REPORT.md#2-186-维特征实际由哪些部分组成)。
 - 结构：金属性分类器给出 `P(gap > 0)`；三个 LightGBM 回归头分别拟合 `e_form`、`VBM` 与 `log(1 + gap)`，其中 gap 回归头只在非金属样本上训练；最后用 **1,500 次 Monte Carlo** 采样得到 `E[V]`，并对 **3 个随机种子**取平均。
 - 评估兼顾整体拟合与稀有尾部：除 R²、MAE、Spearman 外，单独报告 `V < 2` 与 `V < 0.5` 的 Top-K 命中数。
 
@@ -58,6 +60,7 @@
 ```text
 .
 ├── README.md
+├── docs/TECHNICAL_REPORT.md # 方法、特征、主要结果与边界说明
 ├── DATA_STRUCTURE.md       # 数据结构、字段与切分说明
 ├── DATA_SHA256SUMS.txt     # 外部数据校验和（不随仓库分发）
 ├── requirements.txt
@@ -104,6 +107,7 @@ python run_all.py q1 q2 q3 exp
 
 | 内容 | 文件 |
 |---|---|
+| 技术报告（方法、特征拆分、消融与边界） | [docs/TECHNICAL_REPORT.md](docs/TECHNICAL_REPORT.md) |
 | Q1 主验证表（R²、Spearman、MAE、Top-K） | [output/q1f_03_compare_oof.csv](output/q1f_03_compare_oof.csv) |
 | 训练集内分组交叉验证 | [output/q1f_02cv_compare.csv](output/q1f_02cv_compare.csv) |
 | 动态范围与位宽 | [output/q2_cost_analysis.csv](output/q2_cost_analysis.csv) |
